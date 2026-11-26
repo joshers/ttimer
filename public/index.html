@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Visual Timer</title>
+  <meta name="description" content="A visual countdown timer that works offline.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15171c" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Timer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply saved theme before first paint to avoid a flash.
+    try {
+      var s = JSON.parse(localStorage.getItem('visual-timer:settings') || '{}');
+      if (s.theme === 'light' || s.theme === 'dark') document.documentElement.dataset.theme = s.theme;
+      if (s.color) document.documentElement.style.setProperty('--accent', s.color);
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand">Visual Timer</h1>
+    <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58a7.3 7.3 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/></svg>
+    </button>
+  </header>
+
+  <main class="layout">
+    <section class="dial-wrap">
+      <svg id="dial" class="dial" viewBox="0 0 400 400" role="slider" tabindex="0"
+           aria-label="Timer dial. Drag or use arrow keys to set the time."
+           aria-valuemin="0" aria-valuemax="3600" aria-valuenow="0" aria-valuetext="0 minutes">
+        <circle class="face" cx="200" cy="200" r="194"/>
+        <g id="ticks"></g>
+        <g id="labels"></g>
+        <circle class="track" cx="200" cy="200" r="140"/>
+        <path id="wedge" class="wedge" d=""/>
+        <circle class="hub" cx="200" cy="200" r="16"/>
+        <circle class="hub-dot" cx="200" cy="200" r="6"/>
+      </svg>
+    </section>
+
+    <section class="panel">
+      <button id="readout" class="readout" type="button" aria-haspopup="dialog" aria-label="Time remaining. Tap to set the time.">
+        <span id="readoutText">00:00</span>
+        <svg class="edit-hint" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25Zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>
+      </button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <div class="controls">
+        <button id="startBtn" class="btn primary" type="button">Start</button>
+        <button id="resetBtn" class="btn" type="button">Reset</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="picker" class="picker" aria-labelledby="pickerTitle">
+    <form method="dialog" class="picker-form">
+      <h2 id="pickerTitle" class="picker-title">Set time</h2>
+      <div class="wheels">
+        <div class="wheel-col">
+          <div class="wheel" id="wheelM" data-max="60" tabindex="0" role="spinbutton" aria-label="Minutes"></div>
+          <span class="wheel-unit">min</span>
+        </div>
+        <div class="wheel-col">
+          <div class="wheel" id="wheelS" data-max="59" tabindex="0" role="spinbutton" aria-label="Seconds"></div>
+          <span class="wheel-unit">sec</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn" value="cancel" type="submit">Cancel</button>
+        <button id="pickerSet" class="btn primary" value="set" type="submit">Set</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings" class="settings" aria-labelledby="settingsTitle">
+    <form method="dialog" class="settings-form">
+      <header class="settings-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="icon-btn" value="close" aria-label="Close settings">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7a1 1 0 0 0-1.4 0L12 10.6 7.1 5.7a1 1 0 1 0-1.4 1.4l4.9 4.9-4.9 4.9a1 1 0 1 0 1.4 1.4l4.9-4.9 4.9 4.9a1 1 0 0 0 1.4-1.4L13.4 12l4.9-4.9a1 1 0 0 0 0-1.4Z"/></svg>
+        </button>
+      </header>
+
+      <fieldset>
+        <legend>Timer color</legend>
+        <div id="swatches" class="swatches"></div>
+        <label class="custom-color">
+          <input id="customColor" type="color" value="#e5322d">
+          <span>Custom color</span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Dial range</legend>
+        <div id="rangeGroup" class="segmented" role="radiogroup"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Countdown direction</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="direction" value="ccw"><span>Counter-clockwise</span></label>
+          <label><input type="radio" name="direction" value="cw"><span>Clockwise</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Appearance</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="theme" value="system"><span>System</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="toggles">
+        <legend>Options</legend>
+        <label class="toggle"><input id="optSound" type="checkbox"><span>Play chime when done</span></label>
+        <label class="toggle"><input id="optVibrate" type="checkbox"><span>Vibrate when done (where supported)</span></label>
+        <label class="toggle"><input id="optWake" type="checkbox"><span>Keep screen awake while running</span></label>
+        <label class="toggle"><input id="optNotify" type="checkbox"><span>Notification when done</span></label>
+      </fieldset>
+
+      <button id="testSound" class="btn" type="button">Test chime</button>
+    </form>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
